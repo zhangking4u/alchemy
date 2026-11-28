@@ -1,0 +1,28 @@
+[package]
+name = "alchemy"
+version = "0.1.0"
+edition = "2021"
+description = "Alchemy - a deterministic real-time pixel physics sandbox roguelite (Noita-like), no physics/game engine"
+
+[dependencies]
+rayon = "1.10"
+minifb = { version = "0.29", default-features = false, features = ["x11"] }
+gif = "0.14"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+debug = false
+panic = "abort"
+
+[profile.test]
+opt-level = 3
+
+[[bin]]
+name = "alchemy"
+path = "src/bin/alchemy.rs"
+
+[[bin]]
+name = "demo"
+path = "src/bin/demo.rs"
