@@ -130,9 +130,28 @@ fn play(seed: u64, autotest: Option<f64>) {
     let mut frames = 0u64;
     let mut banner: Option<(String, u32)> = None;
     let mut used_keys = 0u16;
+    let debug_input = std::env::var_os("ALCHEMY_DEBUG_INPUT").is_some();
+    let mut last_dbg = String::new();
     while win.is_open() && !win.is_key_down(Key::Escape) {
         let cam = Camera::follow(&game.world, game.player.body.cx(), game.player.body.cy(), VW, VH);
         let inp = if autotest.is_some() { autotest_input(&game, &mut bot) } else { human_input(&win, &cam) };
+        if debug_input {
+            let s = format!(
+                "active={} keys={:?} lmb={} rmb={} mouse={:?} input_bits=0x{:04x}",
+                win.is_active(),
+                win.get_keys(),
+                win.get_mouse_down(MouseButton::Left),
+                win.get_mouse_down(MouseButton::Right),
+                win.get_mouse_pos(MouseMode::Discard).map(|(x, y)| (x as i32, y as i32)),
+                inp.keys
+            );
+            // mouse position changes constantly; only log when something else changes
+            let key = s.split(" mouse=").next().unwrap_or("").to_string();
+            if key != last_dbg {
+                eprintln!("[input t={}] {s}", game.tick);
+                last_dbg = key;
+            }
+        }
         used_keys |= inp.keys;
         rec.push(inp);
         let t0 = Instant::now();
@@ -248,6 +267,11 @@ fn replay(path: &str, seek: Option<u64>) {
 }
 
 fn main() {
+    // minifb routes X11 key events through XFilterEvent; with an input
+    // method such as ibus/fcitx attached (XMODIFIERS=@im=...) the IM can
+    // swallow every keypress. A game needs raw keys, so opt out of XIM.
+    // Done first, while the process is still single-threaded.
+    std::env::set_var("XMODIFIERS", "@im=none");
     let args: Vec<String> = std::env::args().collect();
     let seed = arg(&args, "--seed").and_then(|s| s.parse().ok()).unwrap_or(20261128u64);
     if let Some(p) = arg(&args, "--verify-replay") {
